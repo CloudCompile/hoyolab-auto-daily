@@ -1,0 +1,31 @@
+name: Auto redeem codes
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  redeem:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Redeem new codes
+        run: node redeem-codes.mjs
+        env:
+          COOKIE: ${{ secrets.COOKIE }}
+      - name: Commit redeem state
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ -n "$(git status --porcelain redeem-state.json)" ]; then
+            git add redeem-state.json
+            git commit -m "chore: redeem state $(date -u +%Y-%m-%dT%H:%MZ)"
+            git pull --rebase --quiet && git push --quiet
+          fi
