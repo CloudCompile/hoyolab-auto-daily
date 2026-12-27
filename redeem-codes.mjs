@@ -68,20 +68,33 @@ for (const [game, cfg] of Object.entries(GAMES)) {
 
   for (const code of fresh) {
     const url = `${cfg.url}?lang=en&game_biz=${cfg.biz}&uid=${cfg.uid}&region=${cfg.region}&cdkey=${encodeURIComponent(code)}`;
-    try {
-      const res = await fetch(url, { headers: { ...HEADERS, cookie: COOKIE } });
-      const json = await res.json();
-      const rc = json.retcode;
-      state[game][code] = { retcode: rc, message: json.message || '', at: new Date().toISOString() };
-      const ok = rc === 0 || rc === -2017 || rc === -2018;
-      if (!ok) failed = true;
-      console.log(`[${game}] ${code}: ${rc} ${json.message || ''}${rc === 0 && json.data && json.data.msg ? ' — ' + json.data.msg : ''}`);
-      attempted++;
-    } catch (e) {
-      console.log(`[${game}] ${code}: request failed — ${e.message}`);
-      failed = true;
+    let json = null;
+    for (let attempt = 1; attempt <= 4; attempt++) {
+      try {
+        const res = await fetch(url, { headers: { ...HEADERS, cookie: COOKIE } });
+        json = await res.json();
+      } catch (e) {
+        console.log(`[${game}] ${code}: request failed — ${e.message}`);
+        json = null;
+        await sleep(3000);
+        continue;
+      }
+      if (json.retcode !== -2016) break; // cooldown -> wait and retry
+      await sleep(3200);
     }
-    await sleep(1200);
+    if (!json) { failed = true; continue; }
+    const rc = json.retcode;
+    if (rc === -2016) {
+      // Still rate-limited: leave it out of state so the next run picks it up.
+      console.log(`[${game}] ${code}: ${rc} cooldown, will retry next run`);
+      continue;
+    }
+    state[game][code] = { retcode: rc, message: json.message || '', at: new Date().toISOString() };
+    const ok = rc === 0 || rc === -2017 || rc === -2018;
+    if (!ok) failed = true;
+    console.log(`[${game}] ${code}: ${rc} ${json.message || ''}${rc === 0 && json.data && json.data.msg ? ' — ' + json.data.msg : ''}`);
+    attempted++;
+    await sleep(3200);
   }
 }
 
