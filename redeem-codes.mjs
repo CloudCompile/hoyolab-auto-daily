@@ -101,17 +101,3 @@ for (const [game, cfg] of Object.entries(GAMES)) {
 fs.writeFileSync(STATE_FILE, JSON.stringify(state, null, 1) + '\n');
 console.log(`done: ${attempted} new attempts`);
 process.exitCode = failed ? 1 : 0;
-// --- ZZZ gacha stats (printed for on-demand inspection) ---
-async function printZzzGacha() {
-  try {
-    const B = 'https://sg-act-public-api.hoyolab.com/event/nap_gacha_record/api/zzz/';
-    const Q = 'uid=1316407128&region=prod_gf_jp&lang=en-us';
-    const g = async (u) => (await fetch(u, { headers: { cookie: COOKIE } })).json();
-    const idx = await g(B + 'index?' + Q);
-    const cur = await g(B + 'cur_pool_stat?' + Q + '&gacha_type=2');
-    const hist = await g(B + 'hist_pool_stat?' + Q + '&gacha_type=2&vers=3.4,3.3,3.1,2.7,2.6,2.4');
-    console.log('ZZZ_GACHA ' + JSON.stringify({ idx: idx.data, cur: cur.data, hist: hist.data }));
-  } catch (e) { console.log('ZZZ_GACHA_ERR ' + e.message); }
-}
-await printZzzGacha();
-
